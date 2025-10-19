@@ -22,6 +22,23 @@ android {
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
     }
+    
+    // Increase file size limits and memory allocation
+    packagingOptions {
+        pickFirst '**/libc++_shared.so'
+        pickFirst '**/libjsc.so'
+    }
+    
+    // Increase memory allocation for builds
+    dexOptions {
+        javaMaxHeapSize "4g"
+    }
+    
+    // Increase APK size limits
+    aaptOptions {
+        noCompress 'tflite'
+        noCompress 'lite'
+    }
 }
 
 repositories {

@@ -310,6 +310,88 @@
 
 /* Small devices */
 @media (max-width: 480px) {
-  .add-flashcard-page .form-wrapper { padding: 12px; gap: 12px; }
-  .add-flashcard-page .image-frame { border-radius: 14px; }
+  .add-flashcard-page .form-wrapper { 
+    padding: 12px; 
+    gap: 12px; 
+  }
+  .add-flashcard-page .image-frame { 
+    border-radius: 14px; 
+  }
+  
+  .audio-controls {
+    padding: 12px;
+  }
+  
+  .record-button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  
+  .play-button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  
+  .audio-timer {
+    font-size: 14px;
+  }
+}
+
+/* ===== Mobile Responsive Design ===== */
+@media (max-width: 768px) {
+  .add-flashcard-page .form-wrapper {
+    padding: 14px;
+    gap: 14px;
+  }
+  
+  .image-frame {
+    border-radius: 16px;
+  }
+  
+  .audio-controls {
+    padding: 14px;
+  }
+  
+  .record-button {
+    min-width: 48px;
+    min-height: 48px;
+  }
+  
+  .play-button {
+    min-width: 48px;
+    min-height: 48px;
+  }
+  
+  .audio-timer {
+    font-size: 16px;
+  }
+}
+
+/* ===== Android Specific Optimizations ===== */
+@media screen and (max-width: 600px) {
+  /* Optimize touch targets for Android */
+  .record-button,
+  .play-button,
+  .delete-button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  
+  /* Improve audio controls layout */
+  .audio-controls {
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+  }
+  
+  /* Optimize form layout for mobile */
+  .form-wrapper {
+    flex-direction: column;
+  }
+  
+  /* Ensure proper spacing */
+  .image-frame,
+  .audio-frame {
+    margin-bottom: 16px;
+  }
 }

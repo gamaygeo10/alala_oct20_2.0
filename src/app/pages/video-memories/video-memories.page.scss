@@ -412,11 +412,50 @@
   -webkit-line-clamp: unset;
   max-height: calc(1.25em * 6); /* show up to 6 lines */
 }
-/* Responsive Grid Layout */
+/* ===== Mobile Responsive Design ===== */
 @media (max-width: 768px) {
   .gallery-grid {
     grid-template-columns: repeat(2, 1fr) !important;
     gap: 8px;
+    padding: 8px;
+  }
+  
+  .main-title {
+    font-size: 24px;
+  }
+  
+  .main-subtitle {
+    font-size: 14px;
+  }
+  
+  .reel-item {
+    border-radius: 12px;
+  }
+  
+  .reel-title {
+    font-size: 14px;
+    padding: 8px;
+  }
+  
+  .reel-controls {
+    bottom: 8px;
+    padding: 0 8px;
+  }
+  
+  .play-toggle {
+    width: 32px;
+    height: 32px;
+    min-width: 32px;
+    min-height: 32px;
+  }
+  
+  .play-toggle ion-icon {
+    font-size: 16px;
+  }
+  
+  .time-readout {
+    font-size: 11px;
+    min-width: 70px;
   }
 }
 
@@ -424,6 +463,94 @@
   .gallery-grid {
     grid-template-columns: 1fr !important;
     gap: 6px;
+    padding: 6px;
+  }
+  
+  .main-title {
+    font-size: 20px;
+  }
+  
+  .main-subtitle {
+    font-size: 13px;
+  }
+  
+  .reel-item {
+    border-radius: 10px;
+  }
+  
+  .reel-title {
+    font-size: 13px;
+    padding: 6px;
+  }
+  
+  .reel-controls {
+    bottom: 6px;
+    padding: 0 6px;
+  }
+  
+  .play-toggle {
+    width: 28px;
+    height: 28px;
+    min-width: 28px;
+    min-height: 28px;
+  }
+  
+  .play-toggle ion-icon {
+    font-size: 14px;
+  }
+  
+  .time-readout {
+    font-size: 10px;
+    min-width: 60px;
+  }
+  
+  .app-header ion-toolbar {
+    --min-height: 56px;
+    padding: 0 4px;
+  }
+  
+  .app-title {
+    font-size: 18px;
+  }
+  
+  .icon-btn ion-icon {
+    font-size: 20px;
+  }
+}
+
+/* ===== Android Specific Optimizations ===== */
+@media screen and (max-width: 600px) {
+  /* Ensure videos are properly sized on Android */
+  .reel-video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  
+  /* Optimize touch targets for Android */
+  .play-toggle {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  
+  .icon-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  
+  /* Improve scrolling performance */
+  .gallery-grid {
+    -webkit-overflow-scrolling: touch;
+    scroll-behavior: smooth;
+  }
+  
+  /* Optimize animations for mobile */
+  .reel-item {
+    will-change: transform;
+  }
+  
+  .floating-elements {
+    display: none; /* Hide decorative elements on small screens for performance */
   }
 }
 

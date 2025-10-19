@@ -425,3 +425,95 @@ ion-back-button:active,
   fill: #fff !important;
   stroke: #fff !important;
 }
+
+/* ===== Mobile Responsive Design ===== */
+@media (max-width: 768px) {
+  .gallery-grid {
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 8px;
+    padding: 8px;
+  }
+  
+  .card-item {
+    border-radius: 12px;
+  }
+  
+  .card-title {
+    font-size: 14px;
+    padding: 8px;
+  }
+  
+  .app-header ion-toolbar {
+    --min-height: 56px;
+    padding: 0 4px;
+  }
+  
+  .app-title {
+    font-size: 18px;
+  }
+  
+  .icon-btn ion-icon {
+    font-size: 20px;
+  }
+}
+
+@media (max-width: 480px) {
+  .gallery-grid {
+    grid-template-columns: 1fr !important;
+    gap: 6px;
+    padding: 6px;
+  }
+  
+  .card-item {
+    border-radius: 10px;
+  }
+  
+  .card-title {
+    font-size: 13px;
+    padding: 6px;
+  }
+  
+  .app-header ion-toolbar {
+    --min-height: 52px;
+    padding: 0 2px;
+  }
+  
+  .app-title {
+    font-size: 16px;
+  }
+  
+  .icon-btn ion-icon {
+    font-size: 18px;
+  }
+}
+
+/* ===== Android Specific Optimizations ===== */
+@media screen and (max-width: 600px) {
+  /* Ensure images are properly sized on Android */
+  .card-image {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  
+  /* Optimize touch targets for Android */
+  .icon-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  
+  /* Improve scrolling performance */
+  .gallery-grid {
+    -webkit-overflow-scrolling: touch;
+    scroll-behavior: smooth;
+  }
+  
+  /* Optimize animations for mobile */
+  .card-item {
+    will-change: transform;
+  }
+  
+  .floating-elements {
+    display: none; /* Hide decorative elements on small screens for performance */
+  }
+}
