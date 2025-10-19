@@ -12,6 +12,16 @@
 
     <!-- Add button (right, hidden in Patient Mode) -->
     <ion-buttons slot="end">
+      <!-- Debug button -->
+      <ion-button
+        class="icon-btn debug-btn"
+        fill="clear"
+        (click)="debugCheckFirebase()"
+        color="warning"
+      >
+        <ion-icon name="bug-outline"></ion-icon>
+      </ion-button>
+      
       <ion-button
         class="icon-btn add-btn"
         fill="clear"

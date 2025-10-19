@@ -25,7 +25,7 @@ interface VideoMeta {
 }
 interface VideoView extends VideoMeta { src: string; }
 
-const STORAGE_KEY = 'alala_videos_v1';
+// Videos are now stored in Firebase only - no local storage needed
 
 @Component({
   selector: 'app-video-memories',
@@ -86,6 +86,23 @@ export class VideoMemoriesPage implements OnInit, AfterViewInit, OnDestroy {
 
   /* ---------- Lifecycle ---------- */
 
+  async debugCheckFirebase() {
+    console.log('🔍 DEBUG: Checking Firebase videos...');
+    try {
+      const videos = await this.firebaseService.debugGetVideos();
+      console.log('🔍 DEBUG: Found videos in Firebase:', videos);
+      
+      const toast = await this.toastCtrl.create({
+        message: `Found ${videos.length} videos in Firebase`,
+        duration: 3000,
+        position: 'bottom'
+      });
+      await toast.present();
+    } catch (error) {
+      console.error('🔍 DEBUG: Error checking Firebase:', error);
+    }
+  }
+
   async ngOnInit() {
     this.syncPatientMode();
     this.patientModeListener = (e: any) => {
@@ -95,13 +112,19 @@ export class VideoMemoriesPage implements OnInit, AfterViewInit, OnDestroy {
       });
     };
     window.addEventListener('patientMode-changed', this.patientModeListener);
-    await this.restoreFromStorage();
-    this.rebuildDisplay();
-    this.prepareProgress();
+    
     // Listen for cross-page realtime video inserts
     window.addEventListener('video-added', this.onVideoAdded as any);
-    // Cross-device realtime (Firebase)
-    this.attachVideosSubscription();
+    
+    // Initialize Firebase video subscription (this will load videos from Firebase)
+    // Wait a bit for authentication to complete
+    setTimeout(() => {
+      this.attachVideosSubscription();
+    }, 1000);
+    
+    // Initialize display and progress arrays
+    this.rebuildDisplay();
+    this.prepareProgress();
   }
 
   ngAfterViewInit(): void {
@@ -252,28 +275,31 @@ export class VideoMemoriesPage implements OnInit, AfterViewInit, OnDestroy {
     const suggested = (file.name || '').replace(/\.[^.]+$/, '');
     const label = await this.promptForName('Add video name (optional)', suggested);
 
-    // Mark sync time BEFORE saving to prevent Firebase subscription from duplicating
-    this.lastSyncTime = Date.now();
-
-    const saved = await this.saveVideoFile(file, (label ?? '').trim() || undefined);
-    // Note: saveVideoFile dispatches 'video-added' event which triggers onVideoAdded
-    // which adds the video to this.videos, so we don't add it again here
-
-    // Try to persist in Firebase userFlashcards/videoMemories (duplicate-safe)
     try {
-      await this.firebaseService.saveVideoMemory({
-        id: saved.id,  // Use same ID to prevent duplicates
-        title: saved.label || saved.id,
-        videoURL: saved.src,
-        poster: undefined
+      // Upload video directly to Firebase Storage
+      const saved = await this.saveVideoFile(file, (label ?? '').trim() || undefined);
+      
+      // Video is now saved to Firebase and will appear via subscription
+      setTimeout(() => this.jumpToPage(this.videos.length > 1 ? 1 : 0), 0);
+      input.value = '';
+      
+      // Show success message
+      const toast = await this.toastCtrl.create({
+        message: 'Video saved successfully!',
+        duration: 2000,
+        position: 'bottom'
       });
-    } catch (e: any) {
-      console.warn('Video memory cloud save skipped:', e?.message || e);
+      await toast.present();
+    } catch (error) {
+      console.error('Failed to save video:', error);
+      const toast = await this.toastCtrl.create({
+        message: 'Failed to save video. Please try again.',
+        duration: 3000,
+        position: 'bottom',
+        color: 'danger'
+      });
+      await toast.present();
     }
-
-    setTimeout(() => this.jumpToPage(this.videos.length > 1 ? 1 : 0), 0);
-    input.value = '';
-    await this.persistMetadata();
   }
 
   /* ---------- Inline title editing ---------- */
@@ -293,11 +319,36 @@ export class VideoMemoriesPage implements OnInit, AfterViewInit, OnDestroy {
   async saveEdit(realIdx: number) {
     if (this.editingIndex !== realIdx) return;
     const newLabel = (this.editLabel || '').trim();
-    this.videos[realIdx].label = newLabel || undefined;
-    this.editingIndex = null;
-    this.editLabel = '';
-    await this.persistMetadata();
-    this.cdr.detectChanges();
+    const video = this.videos[realIdx];
+    
+    try {
+      // Update video title in Cloudinary and Firestore
+      await this.firebaseService.updateVideoMetadata(video.id, { title: newLabel || undefined });
+      
+      // Update local data
+      this.videos[realIdx].label = newLabel || undefined;
+      this.editingIndex = null;
+      this.editLabel = '';
+      
+      // Show success message
+      const toast = await this.toastCtrl.create({
+        message: 'Video title updated!',
+        duration: 2000,
+        position: 'bottom'
+      });
+      await toast.present();
+      
+      this.cdr.detectChanges();
+    } catch (error) {
+      console.error('Failed to update video title:', error);
+      const toast = await this.toastCtrl.create({
+        message: 'Failed to update video title. Please try again.',
+        duration: 3000,
+        position: 'bottom',
+        color: 'danger'
+      });
+      await toast.present();
+    }
   }
 
   cancelEdit() {
@@ -413,158 +464,119 @@ export class VideoMemoriesPage implements OnInit, AfterViewInit, OnDestroy {
   }
 
   private async persistMetadata() {
-    const toSave: VideoMeta[] = this.videos.map(({ id, path, label, createdAt, poster }) => ({
-      id, path, label, createdAt, poster,
-    }));
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(toSave));
+    // Videos are now stored in Firebase only, no local persistence needed
+    console.log('Videos are stored in Firebase only');
   }
 
   private async restoreFromStorage() {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    let metas: VideoMeta[] = [];
-    try { metas = raw ? (JSON.parse(raw) as VideoMeta[]) : []; } catch { metas = []; }
-
-    const views: VideoView[] = [];
-    for (const meta of metas) {
-      const src = await this.pathToSrc(meta.path);
-      views.push({ ...meta, src });
-      this.localVideoIds.add(meta.id);  // Track all local videos
-    }
-    // newest first
-    this.videos = views.sort((a, b) => b.createdAt - a.createdAt);
+    // Videos are now loaded from Firebase subscription, not local storage
+    // This method is kept for compatibility but does nothing
+    console.log('Videos are now loaded from Firebase only');
   }
 
   private async saveVideoFile(file: File, label?: string): Promise<VideoView> {
-    const base64 = await this.fileToBase64(file);
-    const extMatch = file.name?.match(/\.[^.]+$/);
-    const ext = extMatch ? extMatch[0] : '.mp4';
-    const id = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-    const relPath = `videos/${id}${ext}`;
+    try {
+      console.log('🔥 Starting video upload to Cloudinary...', { fileName: file.name, label });
+      
+      // Upload video to Cloudinary using Firebase service
+      const uploadResult = await this.firebaseService.uploadVideoToCloudinary(file, label);
+      
+      console.log('🔥 Video uploaded successfully to Cloudinary:', uploadResult);
+      
+      const createdAt = Date.now();
+      const meta: VideoMeta = { 
+        id: uploadResult.id, 
+        path: '', // No local path since we're using Cloudinary
+        label: uploadResult.title, 
+        createdAt,
+        poster: uploadResult.thumbnailUrl // Use Cloudinary thumbnail as poster
+      };
 
-    await Filesystem.mkdir({ path: 'videos', directory: Directory.Data, recursive: true }).catch(() => {});
-    await Filesystem.writeFile({ path: relPath, data: base64, directory: Directory.Data, recursive: true });
+      // Create VideoView with Cloudinary video URL
+      const videoView: VideoView = { 
+        ...meta, 
+        src: uploadResult.videoUrl 
+      };
 
-    const src = await this.pathToSrc(relPath);
-    const createdAt = Date.now();
-    const meta: VideoMeta = { id, path: relPath, label, createdAt };
+      console.log('🔥 Video metadata created:', videoView);
 
-    const existingRaw = localStorage.getItem(STORAGE_KEY);
-    const list: VideoMeta[] = existingRaw ? (JSON.parse(existingRaw) as VideoMeta[]) : [];
-    list.unshift(meta);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+      // Dispatch same-device realtime event so open views refresh instantly
+      window.dispatchEvent(new CustomEvent('video-added', { detail: { meta, src: uploadResult.videoUrl } }));
 
-    // Dispatch same-device realtime event so open views refresh instantly
-    window.dispatchEvent(new CustomEvent('video-added', { detail: { meta, src } }));
-
-    return { ...meta, src };
-  }
-
-  private async pathToSrc(relPath: string): Promise<string> {
-    if (Capacitor.isNativePlatform()) {
-      const uri = await Filesystem.getUri({ path: relPath, directory: Directory.Data });
-      return Capacitor.convertFileSrc ? Capacitor.convertFileSrc(uri.uri) : uri.uri;
-    } else {
-      const res = await Filesystem.readFile({ path: relPath, directory: Directory.Data });
-      if (typeof res.data !== 'string') {
-        const blob = res.data as Blob;
-        return URL.createObjectURL(blob);
-      }
-      const b64 = res.data as string;
-      const byteString = atob(b64);
-      const len = byteString.length;
-      const bytes = new Uint8Array(len);
-      for (let i = 0; i < len; i++) bytes[i] = byteString.charCodeAt(i);
-      const mime = relPath.endsWith('.webm') ? 'video/webm'
-               : relPath.endsWith('.mov')  ? 'video/quicktime'
-               : relPath.endsWith('.mkv')  ? 'video/x-matroska'
-               :                               'video/mp4';
-      const blob = new Blob([bytes], { type: mime });
-      return URL.createObjectURL(blob);
+      return videoView;
+    } catch (error) {
+      console.error('❌ Failed to upload video to Cloudinary:', error);
+      throw new Error('Failed to save video. Please try again.');
     }
   }
+
+  // pathToSrc method removed - videos now use Firebase download URLs directly
 
   private onVideoAdded = (e: CustomEvent) => {
     try {
       const detail: any = (e as any).detail;
-      if (!detail || !detail.meta || !detail.src) { this.restoreFromStorage(); return; }
-      const newVid: VideoView = { id: detail.meta.id, path: detail.meta.path, label: detail.meta.label, createdAt: detail.meta.createdAt, poster: detail.meta.poster, src: detail.src };
+      if (!detail || !detail.meta || !detail.src) { 
+        // Fallback to Firebase subscription refresh
+        return; 
+      }
+      const newVid: VideoView = { 
+        id: detail.meta.id, 
+        path: detail.meta.path, 
+        label: detail.meta.label, 
+        createdAt: detail.meta.createdAt, 
+        poster: detail.meta.poster, 
+        src: detail.src 
+      };
       // Avoid duplicates
       if (this.videos.some(v => v.id === newVid.id)) return;
       this.videos.unshift(newVid);
-      this.localVideoIds.add(newVid.id);  // Track this video
       this.displayVideos = this.makeLoopDisplay(this.videos);
       this.progress.unshift({ current: 0, duration: 0 });
       this.cdr.detectChanges();
-    } catch {
-      // fallback to full restore
-      this.restoreFromStorage();
+    } catch (error) {
+      console.error('Error handling video added event:', error);
     }
   }
 
   private videosUnsub?: any;
-  private lastSyncTime = 0;
-  private localVideoIds = new Set<string>();
-  private isInitialSync = true;
 
   private attachVideosSubscription() {
     try {
       this.detachVideosSubscription();
-      this.videosUnsub = this.firebaseService.subscribeToVideoMemories((items: any[]) => {
-        const remote: VideoView[] = (items || []).map((v: any) => ({
+      console.log('🔥 Setting up Firebase video subscription...');
+      
+      this.videosUnsub = this.firebaseService.subscribeToVideos((items: any[]) => {
+        console.log('🔥 Firebase videos received:', items?.length || 0, 'videos');
+        
+        const firebaseVideos: VideoView[] = (items || []).map((v: any) => ({
           id: v.id,
-          path: '',
-          label: v.title,
+          path: '', // No local path for Cloudinary videos
+          label: v.label,
           createdAt: v.createdAt,
-          src: v.videoURL,
-          poster: v.poster
+          src: v.downloadURL, // Cloudinary video URL
+          poster: v.thumbnailUrl // Cloudinary thumbnail URL
         }));
 
-        // On initial sync, just populate localVideoIds with all Firebase videos
-        // Don't add them to display since they're already in local storage
-        if (this.isInitialSync) {
-          remote.forEach(v => this.localVideoIds.add(v.id));
-          this.isInitialSync = false;
-          return;
-        }
+        console.log('🔥 Processed Firebase videos:', firebaseVideos.length);
 
-        // Only update if remote data is newer than last local change
-        const now = Date.now();
-        if (now - this.lastSyncTime < 3000) {
-          // Skip sync if we just uploaded locally (within 3 seconds)
-          return;
-        }
-
-        // Only add new videos from Firebase that we don't already have
-        const newFromRemote = remote.filter(r => !this.localVideoIds.has(r.id));
-
-        if (newFromRemote.length > 0) {
-          // Add only new videos from other devices
-          this.videos = [...newFromRemote, ...this.videos].sort((a, b) => b.createdAt - a.createdAt);
-          newFromRemote.forEach(v => this.localVideoIds.add(v.id));
-          this.rebuildDisplay();
-          this.prepareProgress();
-          this.cdr.detectChanges();
-        }
+        // Replace all videos with Firebase videos (account-specific)
+        this.videos = firebaseVideos.sort((a, b) => b.createdAt - a.createdAt);
+        this.rebuildDisplay();
+        this.prepareProgress();
+        this.cdr.detectChanges();
+        
+        console.log('🔥 Videos updated in UI:', this.videos.length);
       });
-    } catch {}
+    } catch (error) {
+      console.error('❌ Failed to subscribe to Firebase videos:', error);
+    }
   }
   private detachVideosSubscription() {
     try { if (this.videosUnsub) this.videosUnsub(); } catch {}
     this.videosUnsub = undefined;
   }
 
-  private fileToBase64(file: File): Promise<string> {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onerror = () => reject(new Error('read error'));
-      reader.onload = () => {
-        const result = (reader.result as string) || '';
-        const comma = result.indexOf(',');
-        resolve(comma >= 0 ? result.slice(comma + 1) : result);
-      };
-      reader.readAsDataURL(file);
-    });
-  }
+  // fileToBase64 method removed - files are uploaded directly to Firebase Storage
 
   private getVideo(displayIdx: number): HTMLVideoElement | null {
     const ref = this.vidRefs?.get(displayIdx);
@@ -666,31 +678,36 @@ export class VideoMemoriesPage implements OnInit, AfterViewInit, OnDestroy {
       const video = this.videos[index];
       if (!video) return;
 
-      // Remove file from filesystem
+      // Delete from Cloudinary and Firestore
       try {
-        await Filesystem.deleteFile({ path: video.path, directory: Directory.Data });
-      } catch {}
-
-      // Delete from Firebase (video memory in userFlashcards)
-      try {
-        await this.firebaseService.deleteVideoMemory(video.id);
-        console.log('✅ Video deleted from Firebase');
+        await this.firebaseService.deleteVideoFromCloudinary(video.id);
+        console.log('✅ Video deleted from Cloudinary and Firestore');
+        
+        // Show success message
+        const toast = await this.toastCtrl.create({
+          message: 'Video deleted successfully!',
+          duration: 2000,
+          position: 'bottom'
+        });
+        await toast.present();
       } catch (firebaseError: any) {
-        console.warn('⚠️ Failed to delete video from Firebase:', firebaseError?.message || firebaseError);
+        console.error('Failed to delete video from Cloudinary:', firebaseError);
+        const toast = await this.toastCtrl.create({
+          message: 'Failed to delete video. Please try again.',
+          duration: 3000,
+          position: 'bottom',
+          color: 'danger'
+        });
+        await toast.present();
+        return; // Don't update UI if deletion failed
       }
-
-      // Update local arrays
-      this.videos.splice(index, 1);
-      this.rebuildDisplay();
-      this.prepareProgress();
 
       // Close detail view if this was the selected video
       if (this.selectedVideo && this.selectedVideo.id === video.id) {
         this.closeDetailView();
       }
 
-      // Persist changes
-      await this.persistMetadata();
+      // Video will be removed from UI via Firebase subscription
       this.cdr.detectChanges();
     } catch (error) {
       console.error('Failed to delete video:', error);
@@ -785,30 +802,31 @@ export class VideoMemoriesPage implements OnInit, AfterViewInit, OnDestroy {
           role: 'destructive',
           handler: async () => {
             try {
-              // Delete from Firebase if video has an ID
+              // Delete from Cloudinary and Firestore
               if (video.id) {
-                await this.firebaseService.deleteVideoMemory(video.id);
-                console.log('✅ Video deleted from Firebase:', video.id);
+                await this.firebaseService.deleteVideoFromCloudinary(video.id);
+                console.log('✅ Video deleted from Cloudinary:', video.id);
               }
 
-              // Remove from local videos array
-              const videoIndex = this.videos.findIndex(v => v.id === video.id || v.src === video.src);
-              if (videoIndex >= 0) {
-                this.videos.splice(videoIndex, 1);
-                this.prepareProgress();
-                this.rebuildDisplay();
-                console.log('✅ Video removed from local array');
-              }
+              // Close detail view
+              this.closeDetailView();
 
-              // Close detail view if this was the selected video
-              if (this.selectedVideo && (this.selectedVideo.id === video.id || this.selectedVideo.src === video.src)) {
-                this.closeDetailView();
-              }
-
-              await this.toast('Video deleted', 'success');
+              // Show success message
+              const toast = await this.toastCtrl.create({
+                message: 'Video deleted successfully!',
+                duration: 2000,
+                position: 'bottom'
+              });
+              await toast.present();
             } catch (err) {
               console.error('Failed to delete video:', err);
-              await this.toast('Failed to delete video', 'danger');
+              const toast = await this.toastCtrl.create({
+                message: 'Failed to delete video. Please try again.',
+                duration: 3000,
+                position: 'bottom',
+                color: 'danger'
+              });
+              await toast.present();
             }
           }
         }
